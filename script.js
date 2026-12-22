@@ -57,15 +57,51 @@
   // Contact form: opens an email draft; it does not pretend to send through a backend.
   const toast = $('#toast'); let toastTimer;
   function showToast(message) { toast.textContent=message; toast.classList.add('show'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>toast.classList.remove('show'),4200); }
-  $('#contactForm').addEventListener('submit', e => {
-    e.preventDefault();
-    const name = $('#visitorName').value.trim(), email = $('#visitorEmail').value.trim(), scope = $('#visitorScope').value.trim();
-    if (!name || !email || !scope) { showToast('Please complete all fields before continuing.'); return; }
-    const subject = encodeURIComponent('Portfolio enquiry from ' + name);
-    const body = encodeURIComponent('Name: ' + name + '\nEmail: ' + email + '\n\nProject scope:\n' + scope);
-    showToast('Opening your email app with the message prepared…');
-    window.location.href = `mailto:vjaariya@gmail.com?subject=${subject}&body=${body}`;
-  });
+ // WhatsApp and Email contact options
+
+function getContactMessage() {
+  const form = $('#contactForm');
+
+  if (!form.reportValidity()) return null;
+
+  const name = $('#visitorName').value.trim();
+  const email = $('#visitorEmail').value.trim();
+  const scope = $('#visitorScope').value.trim();
+
+  return `Hello Aariyadhevan!
+
+Name: ${name}
+Email: ${email}
+
+Project Scope:
+${scope}`;
+}
+
+$('#sendWhatsApp').addEventListener('click', () => {
+  const message = getContactMessage();
+  if (!message) return;
+
+  const url = 'https://wa.me/916369180531?text='
+    + encodeURIComponent(message);
+
+  window.open(url, '_blank');
+});
+
+$('#sendEmail').addEventListener('click', () => {
+  const message = getContactMessage();
+  if (!message) return;
+
+  const subject = encodeURIComponent(
+    'Portfolio enquiry from ' + $('#visitorName').value.trim()
+  );
+
+  const url = 'https://mail.google.com/mail/?view=cm&fs=1'
+    + '&to=vjaariya@gmail.com'
+    + '&su=' + subject
+    + '&body=' + encodeURIComponent(message);
+
+  window.open(url, '_blank');
+});
 
   // Lightweight ember particles; disabled when reduced motion is preferred.
   const canvas = $('#embers'), ctx = canvas.getContext('2d');

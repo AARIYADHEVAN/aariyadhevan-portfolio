@@ -75,4 +75,97 @@
   function draw(){ ctx.clearRect(0,0,width,height); for(const p of particles){ p.y-=p.v; p.x+=p.dr; if(p.y<0){p.y=height+5;p.x=Math.random()*width;} if(p.x<0||p.x>width)p.dr*=-1; ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fillStyle=`rgba(255,55,70,${p.a})`;ctx.shadowBlur=10*devicePixelRatio;ctx.shadowColor='rgba(255,25,45,.8)';ctx.fill(); } raf=requestAnimationFrame(draw); }
   resize(); window.addEventListener('resize', resize); if(!reduced) draw();
   window.addEventListener('pagehide',()=>cancelAnimationFrame(raf));
+
+  // Cinematic motion layer inspired by the supplied reference video.
+  // Keeps the existing content and interactions intact.
+  const motionReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!motionReduced) {
+    document.body.classList.add('cinematic-motion-ready');
+
+    // Thin red scroll-progress beam.
+    const progress = document.createElement('div');
+    progress.className = 'scroll-progress';
+    progress.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(progress);
+
+    // Soft red cursor aura on precise-pointer devices only.
+    const cursorAura = document.createElement('div');
+    cursorAura.className = 'cursor-aura';
+    cursorAura.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(cursorAura);
+    const canHover = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (canHover) {
+      window.addEventListener('pointermove', event => {
+        cursorAura.style.setProperty('--cursor-x', `${event.clientX}px`);
+        cursorAura.style.setProperty('--cursor-y', `${event.clientY}px`);
+        cursorAura.classList.add('active');
+      }, { passive: true });
+      document.addEventListener('pointerleave', () => cursorAura.classList.remove('active'));
+    } else {
+      cursorAura.remove();
+    }
+
+    // Smooth parallax and progress updates, throttled to one animation frame.
+    const heroVisual = $('.hero-visual');
+    let motionFrame = 0;
+    const updateScrollMotion = () => {
+      if (motionFrame) return;
+      motionFrame = requestAnimationFrame(() => {
+        motionFrame = 0;
+        const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const progressValue = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+        progress.style.transform = `scaleX(${progressValue})`;
+        document.body.classList.toggle('has-scrolled', window.scrollY > 30);
+        if (heroVisual) {
+          const shift = Math.min(46, window.scrollY * 0.055);
+          heroVisual.style.setProperty('--hero-parallax', `${shift}px`);
+        }
+      });
+    };
+    window.addEventListener('scroll', updateScrollMotion, { passive: true });
+    window.addEventListener('resize', updateScrollMotion, { passive: true });
+    updateScrollMotion();
+
+    // Gentle 3D tilt on the project card, with safe reset on touch/leave.
+    const finePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (finePointer) {
+      $$('.project-card').forEach(card => {
+        card.addEventListener('pointermove', event => {
+          const rect = card.getBoundingClientRect();
+          const px = (event.clientX - rect.left) / rect.width;
+          const py = (event.clientY - rect.top) / rect.height;
+          const rotateY = (px - 0.5) * 5;
+          const rotateX = (0.5 - py) * 4;
+          card.style.setProperty('--tilt-x', `${rotateX.toFixed(2)}deg`);
+          card.style.setProperty('--tilt-y', `${rotateY.toFixed(2)}deg`);
+        });
+        card.addEventListener('pointerleave', () => {
+          card.style.setProperty('--tilt-x', '0deg');
+          card.style.setProperty('--tilt-y', '0deg');
+        });
+      });
+    }
+
+    // Staggered motion for rows and tiles when their section enters view.
+    $$('.metric-card, .focus-row, .timeline-item, .tool-tile, .skill-chip-list span').forEach((item, index) => {
+      item.style.setProperty('--motion-order', index % 6);
+      item.classList.add('motion-stagger');
+    });
+
+    // Update the active navigation link as sections pass through the viewport.
+    const navTargets = $$('.nav-links a[href^="#"]');
+    if ('IntersectionObserver' in window && navTargets.length) {
+      const navObserver = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (!entry.isIntersecting) return;
+          navTargets.forEach(link => link.classList.toggle('current', link.getAttribute('href') === `#${entry.target.id}`));
+        });
+      }, { rootMargin: '-32% 0px -58% 0px', threshold: 0 });
+      navTargets.forEach(link => {
+        const target = $(link.getAttribute('href'));
+        if (target) navObserver.observe(target);
+      });
+    }
+  }
+
 })();
